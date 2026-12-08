@@ -1538,6 +1538,51 @@ The budget script now leaves out Next's polyfills (only very old browsers downlo
 Considered and left for later: loading the ⋯ menu (Base UI menu, about 15–19 KB compressed) only
 when it's first opened.
 
+### M33 — The Activity redesign (2026-12-08)
+
+Owner request: "elevate the current design". A design review (a critique of the live app and three
+mockup directions: Tuned, Activity, Branch line) went to the owner, who chose **direction B,
+Activity**, on 2026-12-08. Plan: `docs/PLAN-DESIGN-ACTIVITY.md`. No migration, no new colour
+token, no new feature: restyled and regrouped, with two reads added.
+
+- **Activity posts** (`components/feed/post-card.tsx`): solves and solved-again posts get an 18px
+  title line ("Solved <problem ↗>") and a stat row of difficulty, topic, and roadmap week. Topic and
+  week come from `activityContext` in `modules/feed/service.ts`: one SQL query per page, reading the
+  _active_ plan of each post's own group (the section of the problem's roadmap item and the week
+  that assigns it), so nothing crosses groups; once a group's plan is replaced, its old solves
+  show difficulty only. A finished week or plan draws its problems as one orange branch ending in a
+  check, with the week's dates and count (from the same query; past 12 problems the branch is one
+  line). Study posts lead with "Studied for 45 min". Nothing new is stored.
+- **Kudos bar:** Kudos carries a visible label (the other reactions stay emoji, named for screen
+  readers), a divider above, comments on the right (icon and count on phones).
+- **Day labels** (`modules/feed/days.ts`): "Today", "Yesterday", the weekday within a week, then
+  the date, on calendar days in the viewer's time zone. Each day is a section with an `h3` and a
+  list named "Posts, <day>".
+- **Composer** (`components/feed/composer.tsx`): starts as one line (avatar, the message field,
+  Post) and opens on a click or typing. The message field is the same element in both states, so
+  focus is never lost; Cancel or Escape folds it with focus left in the field; a successful post
+  starts a new folded draft with focus still on Post. A failed post opens it.
+- **Home:** the group filter sits in the page header on wide screens (beside the title, over the
+  feed column) and above the composer on narrow ones; the Activity heading is screen-reader only.
+  Rail order: study timer, Your week, This week, Get started (only the next step explains itself),
+  Backlog (a closed `<details>`; the browser keeps it open across a toggle), What's new. Your week
+  shows a large count, one segment per assigned problem (a plain bar past 20), the last 8 weeks of
+  the viewer's own solves (`getRecentSolves`, sharing the Stats query), Backlog, Ahead, In total,
+  and reviews due; "No problems assigned this week" replaces "0 of 0". On phones the card is
+  compact (Reviews due in the stat row, the study button below it). The grid gets
+  `grid-cols-[minmax(0,1fr)]`, which ends a 35px sideways scroll at 390px caused by long backlog
+  titles.
+- **Group page** (club page): a header with member avatars and "N members · roadmap · pace"; a
+  full-width plan card (`PlanHero`) with three figures (this week's problems, the viewer's own
+  count this week, weeks left) and the branch graph, now with a date axis (start, "This week",
+  end) and taller rows; then This week's problems (`WeekProblems`) and Activity beside Members
+  (badges with an award icon, on their own line) and Plan facts (`PlanFacts`). Solved-by avatars sit
+  side by side. Order in the graph is unchanged: you first, then join order.
+- **Tests:** unit tests for day labels; an integration test for activity context (own group's
+  active plan only; a replaced plan drops it); query budgets re-measured (`listFeed` 21, was 20, with
+  solves on the page; `getRecentSolves` 1). Browser tests updated for the one-line composer, the
+  folded backlog, and the week figure's wording.
+
 ## Additions summary (M23–M27)
 
 The owner's requests of 2026-11-09, built after Phase 4 and before Phase 5 (plan:

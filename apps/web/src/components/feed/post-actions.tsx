@@ -157,10 +157,11 @@ export function EditableBody({
           className={cn(
             "-mb-1 flex flex-wrap items-center gap-1",
             target === "comment" && "-mt-1 -ml-3",
+            target === "post" && "border-t border-line pt-3",
           )}
         >
           {footer}
-          <div className={cn("flex gap-1", target === "post" && "ml-auto")}>
+          <div className={cn("flex gap-1", target === "post" && !footer && "ml-auto")}>
             {canEdit ? (
               <Button ref={editButton} variant="ghost" size="sm" onClick={() => setEditing(true)}>
                 Edit

@@ -227,4 +227,36 @@ describe("automatic posts", () => {
       ["SOLVE", false, false],
     ]);
   });
+
+  it("shows a solve's week and section from its own group's plan, and a milestone's size", async () => {
+    const { ada, grace, study, ids } = await setup();
+    await setSharing(grace.id, { shareSolves: true, attachSolutions: false });
+    await setCompletion(grace.id, ids.twoSum, true, NOW);
+    await setCompletion(grace.id, ids.validAnagram, true, later(1));
+    const activity = async () =>
+      Object.fromEntries(
+        (await listFeed(ada.id)).items.map((item) => [
+          `${item.kind} ${item.problem?.title ?? item.weekNumber}`,
+          item.activity,
+        ]),
+      );
+    expect(await activity()).toMatchObject({
+      "SOLVE Two Sum": { topic: "Arrays", planWeek: 1, planRoadmap: "Test roadmap" },
+      "SOLVE Valid Anagram": { topic: "Arrays", planWeek: 1, planRoadmap: "Test roadmap" },
+      "WEEK_DONE 1": { problemCount: 2, weekDates: "Nov 2 – Nov 8", topic: null },
+    });
+
+    // Once the group's plan is replaced, a solve says no more than its difficulty.
+    await prisma.groupRoadmapPlan.updateMany({
+      where: { groupId: study.id },
+      data: { status: "ARCHIVED", archivedAt: NOW },
+    });
+    expect((await activity())["SOLVE Two Sum"]).toEqual({
+      topic: null,
+      planWeek: null,
+      planRoadmap: null,
+      problemCount: null,
+      weekDates: null,
+    });
+  });
 });

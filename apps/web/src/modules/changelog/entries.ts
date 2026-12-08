@@ -13,6 +13,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: "2026-12-08-livelier-feed",
+    date: "2026-12-08",
+    title: "A livelier feed",
+    summary:
+      "Solves and finished weeks stand out, Home opens on the feed, and group pages got a refresh.",
+    details: `Branch has a new look, built around what your friends are doing.
+
+- **Solves stand out.** A solve post leads with the problem's name, then its difficulty, its topic, and the week of your group's roadmap it belongs to. A finished week shows its problems as one branch ending in a check, and a study session leads with how long it lasted.
+- **Kudos has a name.** The 👏 reaction is labelled Kudos, and posts are grouped under **Today**, **Yesterday**, and earlier days.
+- **Home opens on the feed.** The box for writing a post is one line until you click or type in it. On wide screens, the group filter sits beside the page title, and Your week shows a big count of this week's problems, one segment per problem, and your last 8 weeks of solves. Only you see that. The backlog folds into one line until you open it.
+- **Group pages** start with the plan: where the group is this week, how many of this week's problems you've solved, the weeks left, and everyone's branch with dates underneath. This week's problems and the group's posts come next, with members and the plan's details beside them.
+
+Nothing about what's shared has changed: your code, reviews, and stats stay private.`,
+  },
+  {
     id: "2026-11-17-shorter-feed",
     date: "2026-11-17",
     title: "A tidier feed",

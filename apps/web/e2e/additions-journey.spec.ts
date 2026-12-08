@@ -90,7 +90,7 @@ test("study, solve, share by choice, and read your own stats", async ({
   const studied = posts.filter({ hasText: "Studied for" });
   await expect(studied).toContainText("Studied for 50 min");
   await expect(studied).toContainText("Hash maps all evening");
-  const solved = posts.filter({ hasText: "SolvedTwo Sum" });
+  const solved = posts.filter({ hasText: "Solved Two Sum" });
   await expect(solved).toContainText("Python 3 code");
   await expect(solved.locator("pre")).toBeHidden();
   await solved.getByText("Show spoiler code").click();

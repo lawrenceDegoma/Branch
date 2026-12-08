@@ -19,8 +19,9 @@ const posts = (page: Page) =>
 
 async function writePost(page: Page, body: string, group?: string) {
   const form = page.getByRole("form", { name: "New post" });
-  if (group) await form.getByLabel("Post to").selectOption({ label: group });
+  // The composer starts as one line; typing opens the rest (the group, a problem, spoilers).
   await form.getByRole("textbox").first().fill(body);
+  if (group) await form.getByLabel("Post to").selectOption({ label: group });
   await form.getByRole("button", { name: "Post" }).click();
   await expect(form.getByRole("status")).toContainText("Posted.");
 }
@@ -155,7 +156,9 @@ test.describe("feed", () => {
     await form.getByRole("checkbox", { name: "Contains spoilers" }).check();
     await form.getByRole("button", { name: "Post" }).click();
     await expect(form.getByRole("status")).toContainText("Posted.");
-    // The form is ready for the next post, unticked.
+    // The composer folds back to one empty line; opened again, it's unticked.
+    await expect(form.getByRole("textbox")).toHaveValue("");
+    await form.getByRole("textbox").click();
     await expect(form.getByRole("checkbox", { name: "Contains spoilers" })).not.toBeChecked();
 
     await friend.page.goto("/home");

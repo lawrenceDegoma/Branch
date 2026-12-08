@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { planPosition } from "@/components/plans/plan-format";
 import { ProblemRow } from "@/components/plans/problem-row";
@@ -53,14 +53,14 @@ export function GroupWeek({ entry }: { entry: PlannedGroup }) {
   return (
     <section aria-labelledby={headingId} className="rounded-xl bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 id={headingId} className="text-base font-medium">
+        <h3 id={headingId} className="text-[0.9375rem] font-semibold">
           <Link href={`/groups/${group.id}`} className="underline-offset-4 hover:underline">
             {group.name}
           </Link>
         </h3>
         {thisWeek.length > 0 ? (
           <p className="text-ink-muted tabular">
-            {solved} of {thisWeek.length} solved
+            <span className="font-semibold text-ink">{solved}</span> of {thisWeek.length} solved
           </p>
         ) : null}
       </div>
@@ -111,32 +111,45 @@ export function GroupWeek({ entry }: { entry: PlannedGroup }) {
   );
 }
 
-/** Earlier weeks' unsolved problems, by group. They stay until solved. */
+/**
+ * Earlier weeks' unsolved problems, by group. They stay until solved, folded behind one line so
+ * the rail stays short; the browser keeps it open across a completion toggle.
+ */
 export function Backlog({ groups }: { groups: PlannedGroup[] }) {
   const withBacklog = groups.filter((g) => g.backlog.length > 0);
   if (withBacklog.length === 0) return null;
+  const total = withBacklog.reduce((sum, g) => sum + g.backlog.length, 0);
   return (
-    <section aria-labelledby="backlog-heading" className="flex flex-col gap-3">
-      <div>
-        <h2 id="backlog-heading" className="text-base font-medium">
-          Backlog
-        </h2>
-        <p className="text-ink-muted">
-          Problems from earlier weeks stay here until you solve them, at your own pace.
-        </p>
+    <details className="group rounded-xl bg-surface">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <h2 id="backlog-heading" className="inline text-[0.9375rem] font-semibold">
+            Backlog
+          </h2>{" "}
+          <span className="text-ink-muted tabular">{total}</span>
+          <span className="block text-xs leading-4 text-ink-muted">
+            From earlier weeks, at your own pace
+          </span>
+        </span>
+        <ChevronDown
+          aria-hidden
+          className="size-4.5 flex-none text-ink-muted transition-transform duration-(--duration-fast) group-open:rotate-180"
+        />
+      </summary>
+      <div className="flex flex-col gap-4 px-4 pb-4 sm:px-5 sm:pb-5">
+        {withBacklog.map((entry) => (
+          <section key={entry.group.id} aria-label={`${entry.group.name} backlog`}>
+            <h3 className="font-medium">
+              {entry.group.name}{" "}
+              <span className="font-normal text-ink-muted tabular">{entry.backlog.length}</span>
+            </h3>
+            <div className="mt-1">
+              <ItemList items={entry.backlog} label={`${entry.group.name}: backlog`} showWeek />
+            </div>
+          </section>
+        ))}
       </div>
-      {withBacklog.map((entry) => (
-        <div key={entry.group.id} className="rounded-xl bg-surface p-4 sm:p-5">
-          <h3 className="font-medium">
-            {entry.group.name}{" "}
-            <span className="font-normal text-ink-muted tabular">{entry.backlog.length}</span>
-          </h3>
-          <div className="mt-1">
-            <ItemList items={entry.backlog} label={`${entry.group.name}: backlog`} showWeek />
-          </div>
-        </div>
-      ))}
-    </section>
+    </details>
   );
 }
 

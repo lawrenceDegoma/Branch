@@ -60,6 +60,7 @@ test.describe("progress", () => {
 
     await page.goto("/home");
     await ready(page);
+    await page.locator("summary", { hasText: "Backlog" }).click();
     const backlog = page.getByRole("list", { name: "Backlog crew: backlog" });
     await expect(backlog.getByRole("listitem")).toHaveCount(8);
     await expect(backlog.getByRole("listitem").first()).toContainText("Week 1");
@@ -93,8 +94,10 @@ test.describe("progress", () => {
     await expect(toggle(inSecond, "Two Sum")).toHaveAttribute("aria-pressed", "true");
     // Both groups assign the same four problems this week; the summary counts them once.
     await expect(
-      page.getByRole("complementary", { name: "Weekly summary" }).getByText(/assigned this week/),
-    ).toHaveText("1 of 4 assigned this week");
+      page
+        .getByRole("complementary", { name: "Weekly summary" })
+        .locator("p", { hasText: "assigned problems solved this week" }),
+    ).toHaveText("1 of 4 assigned problems solved this week");
 
     await page.goto("/roadmaps");
     await page

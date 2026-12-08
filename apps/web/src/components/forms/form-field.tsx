@@ -17,6 +17,7 @@ export function FormField({
   description,
   error,
   className,
+  labelClassName,
   children,
 }: {
   name: string;
@@ -24,6 +25,8 @@ export function FormField({
   description?: React.ReactNode;
   error?: string;
   className?: string;
+  /** For a label that is visually hidden in a compact state ("sr-only"); the name stays. */
+  labelClassName?: string;
   children: (props: ControlProps) => React.ReactNode;
 }) {
   const id = `field-${name}`;
@@ -33,7 +36,7 @@ export function FormField({
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <label htmlFor={id} className="font-medium text-ink">
+      <label htmlFor={id} className={cn("font-medium text-ink", labelClassName)}>
         {label}
       </label>
       {children({

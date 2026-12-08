@@ -40,7 +40,15 @@ export function CommentsToggle({ postId, count }: { postId: string; count: numbe
       onClick={() => setOpen(!open)}
     >
       <MessageCircle aria-hidden className="size-4" />
-      {count === 0 ? "Comment" : `${count} ${count === 1 ? "comment" : "comments"}`}
+      {/* Narrow screens show the icon and the count; the words stay for screen readers. */}
+      {count > 0 ? (
+        <span aria-hidden className="tabular sm:hidden">
+          {count}
+        </span>
+      ) : null}
+      <span className="max-sm:sr-only">
+        {count === 0 ? "Comment" : `${count} ${count === 1 ? "comment" : "comments"}`}
+      </span>
     </Button>
   );
 }

@@ -60,7 +60,7 @@ export function GettingStarted({
           ) : null}
           <Link
             href="/settings#extension"
-            className={buttonVariants({ variant: "ghost", size: "sm" })}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             Connect it
           </Link>
@@ -100,6 +100,8 @@ export function GettingStarted({
   ];
   const done = steps.filter((s) => s.done).length;
   if (done === steps.length) return null;
+  // Compact: only the next step explains itself; the others are one line each.
+  const next = steps.find((s) => !s.done);
 
   return (
     <section
@@ -108,7 +110,7 @@ export function GettingStarted({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <h2 id="getting-started-heading" className="text-base font-medium">
+          <h2 id="getting-started-heading" className="text-[0.9375rem] font-semibold">
             Get started
           </h2>
           <p className="text-ink-muted tabular">
@@ -137,7 +139,7 @@ export function GettingStarted({
                 {step.title}
                 <span className="sr-only">{step.done ? " (done)" : " (to do)"}</span>
               </p>
-              {step.done ? null : (
+              {step !== next ? null : (
                 <>
                   <p className="text-ink-muted">{step.description}</p>
                   <div className="flex flex-wrap gap-2">{step.actions}</div>

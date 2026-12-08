@@ -238,10 +238,10 @@ for (const colorScheme of ["dark", "light"] as const) {
         .filter({ hasText: "Week one done." })
         .getByRole("button", { name: "Edit" })
         .click();
-      await page
-        .getByRole("form", { name: "New post" })
-        .getByRole("button", { name: "Post" })
-        .click();
+      // The composer opens from its one-line field (Post shows on phones once it's open).
+      const composer = page.getByRole("form", { name: "New post" });
+      await composer.getByRole("textbox").click();
+      await composer.getByRole("button", { name: "Post" }).click();
       await expect(page.getByText("Write something first.")).toBeVisible();
       await expectNoViolations(page);
       await member.context.close();

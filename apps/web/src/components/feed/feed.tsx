@@ -2,8 +2,9 @@ import Link from "next/link";
 import { EmptyState } from "@/components/states/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { FEED_PAGE_SIZE, FEED_SHOW_MAX } from "@/modules/feed/limits";
+import { groupByDay } from "@/modules/feed/days";
 import type { ComposerGroup, FeedPage } from "@/modules/feed/service";
-import { Composer } from "./composer";
+import { Composer, type ComposerViewer } from "./composer";
 import { FocusFromHash } from "./focus-from-hash";
 import { PostCard } from "./post-card";
 
@@ -15,23 +16,29 @@ import { PostCard } from "./post-card";
 export function Feed({
   page,
   composerGroups,
+  viewer,
   basePath,
   query,
   showGroup,
   timeZone,
   filter,
+  headingHidden = false,
   isOlderPage,
   before,
   show,
 }: {
   page: FeedPage;
   composerGroups: ComposerGroup[];
+  /** Shown beside the composer. */
+  viewer: ComposerViewer;
   /** Path the "Older posts" link stays on, with `query` kept alongside the cursor. */
   basePath: string;
   query?: Record<string, string>;
   showGroup: boolean;
   timeZone: string;
   filter?: React.ReactNode;
+  /** The page already says what this is (Home): keep the heading for screen readers only. */
+  headingHidden?: boolean;
   isOlderPage: boolean;
   /** The cursor this page starts after, if it's an older page. */
   before?: string;
@@ -56,7 +63,11 @@ export function Feed({
   return (
     <section aria-labelledby="activity-heading" className="flex flex-col gap-4">
       {/* Focusable so focus has somewhere to go when a post is deleted or hidden. */}
-      <h2 id="activity-heading" tabIndex={-1} className="text-base font-medium">
+      <h2
+        id="activity-heading"
+        tabIndex={-1}
+        className={headingHidden ? "sr-only" : "text-[0.9375rem] font-semibold"}
+      >
         Activity
       </h2>
       {filter}
@@ -68,16 +79,34 @@ export function Feed({
           Back to newest
         </Link>
       ) : composerGroups.length > 0 ? (
-        <Composer groups={composerGroups} />
+        <Composer groups={composerGroups} viewer={viewer} />
       ) : null}
       {page.items.length > 0 ? (
-        <ol aria-label="Posts" className="flex flex-col gap-3">
-          {page.items.map((post) => (
-            <li key={post.id}>
-              <PostCard post={post} now={now} timeZone={timeZone} showGroup={showGroup} />
-            </li>
+        // Day by day in the viewer's time zone: "Today", "Yesterday", then weekdays and dates.
+        <div className="flex flex-col gap-3">
+          {groupByDay(page.items, now, timeZone).map(({ day, label, items }, index) => (
+            // Keyed by position too: posts are ordered by ID, so a day could in principle recur.
+            <section
+              key={`${day}-${index}`}
+              aria-labelledby={`day-${day}-${index}`}
+              className="flex flex-col gap-3"
+            >
+              <h3
+                id={`day-${day}-${index}`}
+                className="mt-2 ml-1 text-xs font-semibold tracking-[0.04em] text-ink-muted uppercase"
+              >
+                {label}
+              </h3>
+              <ol aria-label={`Posts, ${label}`} className="flex flex-col gap-3">
+                {items.map((post) => (
+                  <li key={post.id}>
+                    <PostCard post={post} now={now} timeZone={timeZone} showGroup={showGroup} />
+                  </li>
+                ))}
+              </ol>
+            </section>
           ))}
-        </ol>
+        </div>
       ) : (
         <EmptyState
           title={isOlderPage ? "No older posts" : "No posts yet"}

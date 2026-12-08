@@ -6,6 +6,7 @@ export function PageHeader({
   actions,
   className,
   headingId,
+  meta,
 }: {
   title: string;
   /** Lets focus move to the heading (it's made focusable). */
@@ -13,6 +14,8 @@ export function PageHeader({
   description?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
+  /** A line under the description (a group's members and plan). */
+  meta?: React.ReactNode;
 }) {
   return (
     <header className={cn("mb-6 flex flex-wrap items-start justify-between gap-4", className)}>
@@ -25,6 +28,7 @@ export function PageHeader({
           {title}
         </h1>
         {description ? <p className="mt-1 text-ink-muted">{description}</p> : null}
+        {meta}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
     </header>

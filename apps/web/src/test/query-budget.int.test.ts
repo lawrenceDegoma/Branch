@@ -5,7 +5,7 @@ import { listSubmissions } from "@/modules/integrations/submissions";
 import { createPlan } from "@/modules/plans/service";
 import { getGroupProgress, getHome, setCompletion } from "@/modules/progress/service";
 import { getReviewQueue } from "@/modules/review/service";
-import { getStats } from "@/modules/stats/service";
+import { getRecentSolves, getStats } from "@/modules/stats/service";
 import { createPublishedRoadmap, createTestGroup, createTestUser } from "@/test/factories";
 
 // How many queries the heaviest reads make for a full page of data. Prisma loads each included
@@ -15,8 +15,11 @@ import { createPublishedRoadmap, createTestGroup, createTestUser } from "@/test/
 
 const NOW = new Date("2026-11-10T12:00:00Z");
 const BUDGET = {
-  listFeed: 20,
+  // One more than before M33: a page with automatic posts reads their week and section.
+  listFeed: 21,
   getHome: 13,
+  /** Home's "Your week" strip, one grouped query. */
+  getRecentSolves: 1,
   getGroupProgress: 14,
   getStats: 15,
   listSubmissions: 4,
@@ -78,11 +81,16 @@ describe("query budgets", () => {
     // the services' own rate limits aren't the point here).
     for (let i = 0; i < 20; i++) {
       const author = i % 2 === 0 ? ada! : others[i % others.length]!;
+      // Every fourth post is a solve, so the page reads solves' weeks and sections too.
+      const solve = i % 4 === 1;
       const post = await prisma.post.create({
         data: {
           groupId: group.id,
-          authorId: author.id,
-          body: `Post ${i}`,
+          // A solve is one per person, group and problem.
+          authorId: solve ? others[(i >> 2) % others.length]!.id : author.id,
+          ...(solve
+            ? { kind: "SOLVE" as const, problemId: version.items[(i >> 2) % 3]!.problem.id }
+            : { body: `Post ${i}` }),
           createdAt: new Date(NOW.getTime() - i * 60_000 * 20),
         },
       });
@@ -101,6 +109,7 @@ describe("query budgets", () => {
       listFeed: await count("listFeed", () => listFeed(ada!.id)),
       getHome: await count("getHome", () => getHome(ada!.id, "UTC", NOW)),
       getGroupProgress: await count("getGroupProgress", () => getGroupProgress(ada!.id, group.id)),
+      getRecentSolves: await count("getRecentSolves", () => getRecentSolves(ada!.id, "UTC", NOW)),
       getStats: await count("getStats", () => getStats(ada!.id, "UTC", NOW)),
       listSubmissions: await count("listSubmissions", () => listSubmissions(ada!.id)),
       getReviewQueue: await count("getReviewQueue", () => getReviewQueue(ada!.id, "UTC", NOW)),

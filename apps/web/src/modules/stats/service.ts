@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma, type Difficulty } from "@branch/database";
-import { dateInTimeZone } from "@branch/shared/calendar";
+import { dateInTimeZone, type CalendarDate } from "@branch/shared/calendar";
 import { getPractice } from "@/modules/review/practice";
 import { REVIEW_OUTCOMES, type ReviewOutcome } from "@/modules/review/schedule";
 import { fillWeeks, lastWeeks, WEEKS_SHOWN } from "./weeks";
@@ -12,10 +12,40 @@ import { fillWeeks, lastWeeks, WEEKS_SHOWN } from "./weeks";
 const DIFFICULTIES: Difficulty[] = ["EASY", "MEDIUM", "HARD"];
 const REVIEW_DAYS = 30;
 const SESSIONS_SHOWN = 20;
+/** Weeks in Home's "Your week" strip. */
+export const HOME_WEEKS = 8;
 
 /** "2026-11-09" from Postgres's date type, whichever way the driver returns it. */
 const isoDate = (value: Date | string) =>
   typeof value === "string" ? value.slice(0, 10) : value.toISOString().slice(0, 10);
+
+/**
+ * Problems the person solved in each of `weeks` (Mondays, oldest first), counted in SQL on
+ * calendar weeks in their time zone. Shared by Stats and Home's "Your week".
+ */
+async function solvesPerWeek(userId: string, timeZone: string, weeks: CalendarDate[]) {
+  const rows = await prisma.$queryRaw<{ week: Date | string; count: bigint }[]>`
+    SELECT date_trunc('week', (c."completedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone})::date AS "week",
+           count(*) AS "count"
+    FROM "problem_completion" c
+    WHERE c."userId" = ${userId}
+      AND ((c."completedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone})::date >= ${weeks[0]!}::date
+    GROUP BY 1`;
+  return fillWeeks(
+    weeks,
+    rows.map((row) => ({ week: isoDate(row.week), value: Number(row.count) })),
+  );
+}
+
+/** Home's strip: solves in each of the last `count` weeks, ending with this one. Private. */
+export async function getRecentSolves(
+  userId: string,
+  timeZone: string,
+  now = new Date(),
+  count = HOME_WEEKS,
+) {
+  return solvesPerWeek(userId, timeZone, lastWeeks(dateInTimeZone(now, timeZone), count));
+}
 
 export async function getStats(userId: string, timeZone: string, now = new Date()) {
   const today = dateInTimeZone(now, timeZone);
@@ -30,13 +60,7 @@ export async function getStats(userId: string, timeZone: string, now = new Date(
         FROM "problem_completion" c JOIN "problem" p ON p."id" = c."problemId"
         WHERE c."userId" = ${userId}
         GROUP BY p."difficulty"`,
-      prisma.$queryRaw<{ week: Date | string; count: bigint }[]>`
-        SELECT date_trunc('week', (c."completedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone})::date AS "week",
-               count(*) AS "count"
-        FROM "problem_completion" c
-        WHERE c."userId" = ${userId}
-          AND ((c."completedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone})::date >= ${firstWeek}::date
-        GROUP BY 1`,
+      solvesPerWeek(userId, timeZone, weeks),
       prisma.reviewAttempt.groupBy({
         by: ["outcome"],
         where: { userId, reviewedAt: { gte: reviewsSince } },
@@ -83,10 +107,7 @@ export async function getStats(userId: string, timeZone: string, now = new Date(
         difficulty,
         count: solved.get(difficulty) ?? 0,
       })),
-      byWeek: fillWeeks(
-        weeks,
-        solvesByWeek.map((row) => ({ week: isoDate(row.week), value: Number(row.count) })),
-      ),
+      byWeek: solvesByWeek,
     },
     topics: practice.standings.filter((standing) => standing.solved > 0 || standing.reviews > 0),
     reviews: {

@@ -32,7 +32,7 @@ export function ReactionBar({ postId, reactions }: { postId: string; reactions: 
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Reactions">
+    <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Reactions">
       {REACTIONS.map(({ kind, emoji, label }) => {
         const { count, mine } = optimistic.find((r) => r.kind === kind)!;
         return (
@@ -43,16 +43,18 @@ export function ReactionBar({ postId, reactions }: { postId: string; reactions: 
             title={label}
             onClick={() => toggle(kind, !mine)}
             className={cn(
-              "inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-full border px-2 text-xs font-medium tabular transition-colors duration-(--duration-fast) pointer-coarse:h-11 pointer-coarse:min-w-11",
+              "inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-full border px-2 text-[0.8125rem] font-medium tabular transition-colors duration-(--duration-fast) pointer-coarse:h-11 pointer-coarse:min-w-11",
+              kind === "KUDOS" && "pr-3 pl-2.5",
               mine
                 ? "border-control bg-raised text-ink"
                 : "border-transparent text-ink-muted hover:bg-raised",
             )}
           >
-            <span aria-hidden className="text-sm leading-none">
+            <span aria-hidden className="text-[0.9375rem] leading-none">
               {emoji}
             </span>
-            <span className="sr-only">{label}</span>
+            {/* Kudos is the main reaction, so it carries its word; the others stay emoji. */}
+            <span className={kind === "KUDOS" ? undefined : "sr-only"}>{label}</span>
             {count > 0 ? <span>{count}</span> : null}
           </button>
         );

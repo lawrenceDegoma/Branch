@@ -27,10 +27,7 @@ async function signUp(page: Page, baseURL: string, details: ReturnType<typeof ne
 }
 
 const weekTwo = (page: Page) =>
-  page
-    .getByRole("region", { name: "Essentials 75" })
-    .getByRole("list", { name: "Week 2 problems" })
-    .getByRole("listitem");
+  page.getByRole("list", { name: "Week 2 problems" }).getByRole("listitem");
 
 const memberRow = (page: Page, name: string) =>
   page
@@ -110,6 +107,7 @@ test("two friends share a weekly plan and track their own progress", async ({
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
   }
   await friendPage.goto("/home");
+  await friendPage.locator("summary", { hasText: "Backlog" }).click();
   const backlog = friendPage.getByRole("list", { name: "Offer season: backlog" });
   await expect(backlog.getByRole("listitem")).toHaveCount(3);
   const firstBacklog = backlog
@@ -128,8 +126,10 @@ test("two friends share a weekly plan and track their own progress", async ({
   await page.goto("/home");
   await expect(summaryStat(page, "Backlog")).toContainText("3");
   await expect(
-    page.getByRole("complementary", { name: "Weekly summary" }).getByText(/assigned this week/),
-  ).toHaveText("2 of 3 assigned this week");
+    page
+      .getByRole("complementary", { name: "Weekly summary" })
+      .locator("p", { hasText: "assigned problems solved this week" }),
+  ).toHaveText("2 of 3 assigned problems solved this week");
 
   // 5. On the group page each sees the other's progress on assigned problems.
   await friendPage.goto(groupUrl);

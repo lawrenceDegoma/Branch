@@ -336,7 +336,7 @@ test("posts and comments grow with increased text spacing", async ({ page, viewe
           getComputedStyle(item).overflowY !== "visible" &&
           // Code scrolls by design; screen-reader-only text is clipped by design.
           item.tagName !== "PRE" &&
-          !item.classList.contains("sr-only") &&
+          ![...item.classList].some((c) => c.endsWith("sr-only")) &&
           item.scrollHeight > item.clientHeight + 1,
       ).length,
   );

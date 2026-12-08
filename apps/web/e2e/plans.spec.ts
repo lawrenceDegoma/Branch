@@ -41,10 +41,16 @@ test.describe("group plans", () => {
     for (const viewerPage of [page, member.page]) {
       await viewerPage.goto(`/groups/${group.id}`);
       const roadmap = viewerPage.getByRole("region", { name: "Starter sample" });
-      await expect(roadmap.getByText(/Week 1 of 6/)).toBeVisible();
-      await expect(roadmap.getByText("4 problems a week")).toBeVisible();
+      // The plan card's heading line; the graph labels the week again.
+      await expect(roadmap.getByText(/Week 1 of 6/).first()).toBeVisible();
       await expect(
-        roadmap.getByRole("list", { name: "Week 1 problems" }).getByRole("listitem"),
+        viewerPage
+          .getByRole("main")
+          .getByText(/4 problems a week/)
+          .first(),
+      ).toBeVisible();
+      await expect(
+        viewerPage.getByRole("list", { name: "Week 1 problems" }).getByRole("listitem"),
       ).toHaveText([/Contains Duplicate/, /Valid Anagram/, /Two Sum/, /Group Anagrams/]);
     }
     await member.context.close();
@@ -93,7 +99,10 @@ test.describe("group plans", () => {
     await expect(page).toHaveURL(/\/plan$/);
     await page.goto(`/groups/${group.id}`);
     await expect(
-      page.getByRole("region", { name: "Starter sample" }).getByText(/^Starts /),
+      page
+        .getByRole("region", { name: "Starter sample" })
+        .getByText(/^Starts /)
+        .first(),
     ).toBeVisible();
   });
 

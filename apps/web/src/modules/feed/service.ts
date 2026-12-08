@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@branch/database";
+import { formatWeekRange, fromDbDate } from "@branch/shared/calendar";
 import { DomainError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { requireMembership } from "@/modules/groups/access";
 import { codeFence, languageLabel } from "@/modules/integrations/languages";
@@ -34,7 +35,10 @@ const postInclude = {
   group: { select: { id: true, name: true } },
   problem: { select: { id: true, title: true, leetcodeSlug: true, difficulty: true } },
   plan: {
-    select: { roadmapVersion: { select: { roadmap: { select: { id: true, title: true } } } } },
+    select: {
+      startDate: true,
+      roadmapVersion: { select: { roadmap: { select: { id: true, title: true } } } },
+    },
   },
   submission: { select: { code: true, language: true } },
   studySession: { select: { startedAt: true, endedAt: true } },
@@ -99,12 +103,110 @@ async function reactionSummaries(
     }));
 }
 
+type Activity = {
+  /** Solves: the problem's section in the group's current roadmap ("Sliding Window"). */
+  topic: string | null;
+  /** Solves: the week of the group's current plan that assigns the problem. */
+  planWeek: number | null;
+  /** Solves: that plan's roadmap title. */
+  planRoadmap: string | null;
+  /** Milestones: how many problems the finished week (or whole plan) held. */
+  problemCount: number | null;
+  /** Finished weeks: "Nov 30 – Dec 6". */
+  weekDates: string | null;
+};
+const NO_ACTIVITY: Activity = {
+  topic: null,
+  planWeek: null,
+  planRoadmap: null,
+  problemCount: null,
+  weekDates: null,
+};
+
+/**
+ * What an automatic post's activity line shows beyond the post itself, for a page of posts in one
+ * query: for a solve, the week and section of its group's *active* plan that assigns the problem
+ * (only that group's plan, so nothing crosses groups; a replaced plan leaves difficulty alone);
+ * for a milestone, how many problems its week or plan held. Derived on every read, never stored.
+ */
+async function activityContext(posts: PostRow[]): Promise<(post: PostRow) => Activity> {
+  const solves = posts.filter((p) => (p.kind === "SOLVE" || p.kind === "RESOLVE") && p.problemId);
+  const milestones = posts.filter(
+    (p) => (p.kind === "WEEK_DONE" || p.kind === "PLAN_DONE") && p.planId,
+  );
+  if (solves.length === 0 && milestones.length === 0) return () => NO_ACTIVITY;
+  const groupIds = [...new Set(solves.map((p) => p.groupId))];
+  const problemIds = [...new Set(solves.map((p) => p.problemId!))];
+  const planIds = [...new Set(milestones.map((p) => p.planId!))];
+  const rows = await prisma.$queryRaw<
+    {
+      groupId: string | null;
+      problemId: string | null;
+      planId: string | null;
+      weekNumber: number;
+      topic: string | null;
+      roadmap: string | null;
+      count: number;
+    }[]
+  >`
+    SELECT p."groupId", ri."problemId", NULL::uuid AS "planId", wa."weekNumber",
+           s."title" AS "topic", r."title" AS "roadmap", 1 AS "count"
+    FROM "weekly_assignment" wa
+    JOIN "group_roadmap_plan" p ON p."id" = wa."planId" AND p."status" = 'ACTIVE'
+    JOIN "roadmap_item" ri ON ri."id" = wa."roadmapItemId"
+    JOIN "roadmap_section" s ON s."id" = ri."sectionId"
+    JOIN "roadmap_version" v ON v."id" = p."roadmapVersionId"
+    JOIN "roadmap" r ON r."id" = v."roadmapId"
+    WHERE p."groupId" = ANY(${groupIds}::uuid[]) AND ri."problemId" = ANY(${problemIds}::uuid[])
+    UNION ALL
+    SELECT NULL, NULL, wa."planId", wa."weekNumber", NULL, NULL, count(*)::int
+    FROM "weekly_assignment" wa
+    WHERE wa."planId" = ANY(${planIds}::uuid[])
+    GROUP BY wa."planId", wa."weekNumber"`;
+  const solveRows = new Map(
+    rows.filter((r) => r.groupId).map((r) => [`${r.groupId}:${r.problemId}`, r]),
+  );
+  const weekCounts = new Map(
+    rows.filter((r) => r.planId).map((r) => [`${r.planId}:${r.weekNumber}`, r.count]),
+  );
+  const planTotals = new Map<string, number>();
+  for (const r of rows) {
+    if (r.planId) planTotals.set(r.planId, (planTotals.get(r.planId) ?? 0) + r.count);
+  }
+  return (post) => {
+    if (post.kind === "SOLVE" || post.kind === "RESOLVE") {
+      const row = solveRows.get(`${post.groupId}:${post.problemId}`);
+      return row
+        ? { ...NO_ACTIVITY, topic: row.topic, planWeek: row.weekNumber, planRoadmap: row.roadmap }
+        : NO_ACTIVITY;
+    }
+    if (post.kind === "WEEK_DONE" && post.planId && post.weekNumber) {
+      return {
+        ...NO_ACTIVITY,
+        problemCount: weekCounts.get(`${post.planId}:${post.weekNumber}`) ?? null,
+        weekDates: post.plan
+          ? formatWeekRange(fromDbDate(post.plan.startDate), post.weekNumber)
+          : null,
+      };
+    }
+    if (post.kind === "PLAN_DONE" && post.planId) {
+      return { ...NO_ACTIVITY, problemCount: planTotals.get(post.planId) ?? null };
+    }
+    return NO_ACTIVITY;
+  };
+}
+
+type PostRow = Awaited<
+  ReturnType<typeof prisma.post.findMany<{ include: typeof postInclude }>>
+>[number];
+
 function toFeedItem(
-  post: Awaited<ReturnType<typeof prisma.post.findMany<{ include: typeof postInclude }>>>[number],
+  post: PostRow,
   viewerId: string,
   adminGroupIds: ReadonlySet<string>,
   reactions: ReactionSummary,
   blocked: ReadonlySet<string>,
+  activity: Activity = NO_ACTIVITY,
 ) {
   const isAuthor = post.authorId === viewerId;
   const written = post.kind === "TEXT";
@@ -133,6 +235,7 @@ function toFeedItem(
     problem: post.problem,
     roadmap: post.plan?.roadmapVersion.roadmap ?? null,
     weekNumber: post.weekNumber,
+    activity,
     /**
      * The author's code on a solve post, as a Markdown fence: only while their setting is still on
      * (turning it off hides it from every post at once).
@@ -208,14 +311,17 @@ export async function listFeed(
   const admin = new Set(memberships.filter((m) => m.role === "ADMIN").map((m) => m.groupId));
   const page = posts.slice(0, limit);
   const blocked = await blockedIds(viewerId);
-  const reactionsOf = await reactionSummaries(
-    viewerId,
-    page.map((post) => post.id),
-    blocked,
-  );
+  const [reactionsOf, activityOf] = await Promise.all([
+    reactionSummaries(
+      viewerId,
+      page.map((post) => post.id),
+      blocked,
+    ),
+    activityContext(page),
+  ]);
   return {
     items: page.map((post) => ({
-      ...toFeedItem(post, viewerId, admin, reactionsOf(post.id), blocked),
+      ...toFeedItem(post, viewerId, admin, reactionsOf(post.id), blocked, activityOf(post)),
       threads: post.comments.map((c) => toThread(c, viewerId, admin.has(post.groupId), blocked)),
     })),
     nextCursor: posts.length > limit ? page.at(-1)!.id : null,
@@ -228,8 +334,11 @@ export async function getPost(viewerId: string, postId: string): Promise<FeedIte
   const { post, membership } = await requireVisiblePost(viewerId, postId);
   const admin = new Set(membership.role === "ADMIN" ? [post.groupId] : []);
   const blocked = await blockedIds(viewerId);
-  const reactionsOf = await reactionSummaries(viewerId, [post.id], blocked);
-  return toFeedItem(post, viewerId, admin, reactionsOf(post.id), blocked);
+  const [reactionsOf, activityOf] = await Promise.all([
+    reactionSummaries(viewerId, [post.id], blocked),
+    activityContext([post]),
+  ]);
+  return toFeedItem(post, viewerId, admin, reactionsOf(post.id), blocked, activityOf(post));
 }
 
 /** Groups the viewer can post to, each with the problems its active plan assigns. */

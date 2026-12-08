@@ -34,7 +34,7 @@ const solvePost = (page: Page, title: string) =>
   page
     .getByRole("main")
     .getByRole("article")
-    .filter({ hasText: `Solved${title}` });
+    .filter({ hasText: `Solved ${title}` });
 
 test.describe("automatic posts", () => {
   test("a solve posts nothing while sharing is off, the default", async ({

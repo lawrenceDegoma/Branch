@@ -1,4 +1,5 @@
 import { formatCalendarDate, type CalendarDate } from "@branch/shared/calendar";
+import { cn } from "@/lib/utils";
 
 /**
  * A column per week, oldest to this week: thin orange columns (progress data) from one baseline,
@@ -12,6 +13,8 @@ export function WeekColumns({
   format,
   summary,
   unit,
+  caption,
+  compact = false,
 }: {
   id: string;
   data: { week: CalendarDate; value: number }[];
@@ -19,18 +22,24 @@ export function WeekColumns({
   summary: string;
   /** The table's value column, e.g. "Problems solved". */
   unit: string;
+  /** Replaces the "This week: …" line (Home's strip names the chart instead). */
+  caption?: React.ReactNode;
+  /** A shorter chart, for Home's rail. */
+  compact?: boolean;
 }) {
   const max = Math.max(...data.map((d) => d.value), 0);
   const current = data.at(-1);
   return (
     <figure className="flex flex-col gap-2">
-      <p className="text-ink-muted">
-        This week: <span className="font-medium text-ink">{format(current?.value ?? 0)}</span>
-      </p>
+      {caption ?? (
+        <p className="text-ink-muted">
+          This week: <span className="font-medium text-ink">{format(current?.value ?? 0)}</span>
+        </p>
+      )}
       <div
         role="img"
         aria-label={summary}
-        className="flex h-28 items-end gap-0.5 border-b border-line"
+        className={cn("flex items-end gap-0.5 border-b border-line", compact ? "h-16" : "h-28")}
       >
         {data.map(({ week, value }) => (
           <div
